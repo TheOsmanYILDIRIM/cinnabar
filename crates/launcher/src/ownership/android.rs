@@ -1,6 +1,7 @@
-//! Android's local-install proof: Mojang's Minecraft package, signed by Mojang and installed by
-//! Google Play, itself signed by Google. Best-effort: `PackageManager` metadata only, never the
-//! game's files. Devices where Play is cleanly absent, disabled or not genuine have no such proof,
+//! Android's local-install proof: the full Minecraft package signed by Mojang. This fork also
+//! accepts a genuine signed sideload, without claiming that the store verified its purchase.
+//! Best-effort: `PackageManager` metadata only, never the game's files. Devices where Play is
+//! cleanly absent, disabled or not genuine have no such proof,
 //! so the source is offered only where [`probe`] cannot rule Play out. The Amazon Appstore re-signs
 //! apps with a key it does not publish, so its copies cannot pass yet.
 
@@ -114,8 +115,8 @@ pub enum Install {
     Missing,
     /// Not signed by Mojang's certificate.
     ForeignSigner,
-    /// Not installed by a genuine Google Play.
-    NotFromStore,
+    /// The full package has Mojang's signature, but its installer is not verified as Play.
+    SignedSideload,
     /// A read failed before the check could finish.
     Unreadable,
 }
@@ -128,7 +129,7 @@ impl Install {
             Self::Verified => "verified",
             Self::Missing => "missing",
             Self::ForeignSigner => "foreign_signer",
-            Self::NotFromStore => "not_from_store",
+            Self::SignedSideload => "signed_sideload",
             Self::Unreadable => "unreadable",
         }
     }
@@ -149,11 +150,9 @@ impl Probe {
         LocalProbe {
             store_usable: self.play.keeps_source(),
             install: match self.install {
-                Some(Install::Verified) => LocalInstall::Found,
+                Some(Install::Verified | Install::SignedSideload) => LocalInstall::Found,
                 Some(Install::Unreadable) => LocalInstall::Unreadable,
-                Some(Install::Missing | Install::ForeignSigner | Install::NotFromStore) | None => {
-                    LocalInstall::NotFound
-                }
+                Some(Install::Missing | Install::ForeignSigner) | None => LocalInstall::NotFound,
             },
             store_app: match self.play {
                 PlayState::Usable => Some(STORE),
@@ -166,10 +165,9 @@ impl Probe {
     }
 }
 
-/// Probes Play, then the game where Play is usable; an unreadable Play is unreadable whatever
-/// the game shows. The game passes only when it is [`PACKAGE`], signed by Mojang and installed by
-/// a usable Play; from API 30 Play must also have started the install, which rules out
-/// `adb install -i`, while earlier levels cannot tell.
+/// Probes Play, then the game where Play is usable. A full Mojang-signed package passes;
+/// installer metadata distinguishes a Play installation from a signed sideload. From API 30
+/// Play must also have started the install to be classified as a Play installation.
 pub fn probe(packages: &mut impl Packages) -> Probe {
     let play = play_state(packages).unwrap_or(PlayState::Unreadable);
     let install = match play {
@@ -213,7 +211,7 @@ fn check(packages: &mut impl Packages) -> Result<Install, ReadFailed> {
     Ok(if from_store {
         Install::Verified
     } else {
-        Install::NotFromStore
+        Install::SignedSideload
     })
 }
 
