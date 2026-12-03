@@ -131,7 +131,19 @@ fn atlas_os() -> bool {
 #[cfg(target_os = "android")]
 #[must_use]
 pub fn probe_local() -> LocalProbe {
-    android::probe()
+    // Temporary offline engine testing on the fork's Android test branch only.
+    // Restore the original probe before merging or publishing a normal release.
+    const OFFLINE_ENGINE_TEST: bool = true;
+    if OFFLINE_ENGINE_TEST {
+        tracing::warn!("offline engine test build: Android ownership gate disabled");
+        LocalProbe {
+            store_usable: false,
+            install: policy::LocalInstall::NotFound,
+            store_app: None,
+        }
+    } else {
+        android::probe()
+    }
 }
 
 /// No store install can prove ownership on this platform.

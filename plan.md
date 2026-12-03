@@ -2035,10 +2035,10 @@ registered for the user (Windows package API). AtlasOS can strip Gaming Services
 which the Store cannot install the game; with both missing it drops that source, so it stays
 ungated until the account source exists. Its marker is a registry value anyone can set. On Android the store
 install is `com.mojang.minecraftpe`, never the trial, signed by Mojang's certificate and
-installed by Google Play, itself signed by Google,
-not by `adb` (`PackageManager` metadata only; before API 30 an `adb` install naming Play as its
-installer passes, and a Play install carried over from Android 10 records no initiator, so it
-fails until Play updates or reinstalls it). Amazon Appstore copies are re-signed with a key
+identified as a Google Play installation or a signed sideload in this fork
+(`PackageManager` metadata only). Installer metadata is diagnostic; the original Mojang
+signature is still required. This is not independent verification of purchase.
+Amazon Appstore copies are re-signed with a key
 Amazon does not publish, so they cannot pass until that signer is pinned. Android's setup
 activity draws the gate's screens before setup downloads, local worlds and joins, and the game
 activity checks the install again. Android offers no account source yet: its game activity,

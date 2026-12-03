@@ -164,7 +164,7 @@ const fn install_text(store: Store) -> &'static str {
             "On Windows, Cinnabar can use Minecraft installed from the Microsoft Store or the Xbox app. If you bought Minecraft for Windows or Minecraft: Java & Bedrock Edition for PC, it's already in your library there."
         }
         Store::Android => {
-            "On Android, Cinnabar can use Minecraft installed from Google Play. A copy bought on another platform or store, such as the Amazon Appstore, doesn't count here. If Google Play already shows it as installed, update it there; if no update is available, back up your worlds, then reinstall it from Google Play."
+            "On Android, this Cinnabar fork can use the full Minecraft app with its original Mojang signature, including a manually installed APK. The trial and re-signed copies are not accepted. Install your own genuine copy of Minecraft and try again."
         }
     }
 }

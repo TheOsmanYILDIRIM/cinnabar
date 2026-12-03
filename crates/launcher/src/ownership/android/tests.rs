@@ -136,8 +136,8 @@ const API_LEVELS: [u32; 6] = [26, 27, 28, 29, 30, 35];
 type Setup = fn(Device) -> Device;
 
 /// Every Play state against every game install: only a clean negative about Play turns the gate
-/// off, an unreadable Play keeps it on and is unverifiable whatever the game shows, and only a
-/// genuine Play install of the game passes.
+/// off, an unreadable Play keeps it on and is unverifiable whatever the game shows, and a
+/// genuine Play install or a Mojang-signed sideload passes.
 #[test]
 fn each_play_state_and_game_install_decides_the_gate() {
     use PlayState::*;
@@ -193,7 +193,7 @@ fn each_play_state_and_game_install_decides_the_gate() {
                     (Absent | Disabled | NotGenuine, _) => None,
                     // An unreadable Play is unverifiable whatever the game shows.
                     (Unreadable, _) | (Usable, "unreadable") => Some(LocalInstall::Unreadable),
-                    (Usable, "genuine") => Some(LocalInstall::Found),
+                    (Usable, "genuine" | "sideloaded") => Some(LocalInstall::Found),
                     (Usable, _) => Some(LocalInstall::NotFound),
                 };
                 assert_eq!(gated, expected.is_some(), "{case}: gate");
@@ -230,7 +230,7 @@ fn every_legacy_signer_must_be_mojangs() {
 }
 
 #[test]
-fn other_installers_fail() {
+fn signed_sideloads_are_distinguished_from_play_installs() {
     for sdk in API_LEVELS {
         for installer in [
             None,
@@ -245,17 +245,16 @@ fn other_installers_fail() {
             };
             assert_eq!(
                 device.check(),
-                Install::NotFromStore,
+                Install::SignedSideload,
                 "{installer:?} on API {sdk}"
             );
         }
     }
 }
 
-/// `adb install -i com.android.vending` claims Play as installer; from API 30 the initiator is
-/// the shell, or none on Android 11–13. Before API 30 nothing tells them apart.
+/// Claiming Play as installer does not turn a sideload into a Play installation on API 30+.
 #[test]
-fn a_shell_install_claiming_play_fails_where_the_initiator_is_known() {
+fn a_shell_install_claiming_play_is_not_classified_as_play_where_initiator_is_known() {
     for initiating in [Some(SHELL), None] {
         let spoofed = |sdk| Device {
             initiating,
@@ -264,13 +263,25 @@ fn a_shell_install_claiming_play_fails_where_the_initiator_is_known() {
         for sdk in [30, 33, 35] {
             assert_eq!(
                 spoofed(sdk).check(),
-                Install::NotFromStore,
+                Install::SignedSideload,
                 "{initiating:?} on API {sdk}"
             );
         }
         for sdk in [26, 29] {
             assert_eq!(spoofed(sdk).check(), Install::Verified, "API {sdk}");
         }
+    }
+}
+
+#[test]
+fn sideloads_with_foreign_signatures_are_rejected() {
+    for sdk in API_LEVELS {
+        let device = Device {
+            installing: Some(SHELL),
+            initiating: Some(SHELL),
+            ..Device::play_install(sdk).signed(PACKAGE, vec![OTHER_SIGNER])
+        };
+        assert_eq!(device.check(), Install::ForeignSigner, "API {sdk}");
     }
 }
 
